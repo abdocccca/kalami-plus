@@ -82,7 +82,7 @@ jobs:
           tail -6 gradle.properties
 
       - name: Build APK
-        run: ./gradlew assembleRelease --stacktrace
+        run: ./gradlew assembleRelease --stacktrace -x uploadSentryProguardMappingsRelease
 
       - name: Publish release
         env:
