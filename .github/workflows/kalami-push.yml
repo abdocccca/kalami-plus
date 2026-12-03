@@ -84,7 +84,7 @@ jobs:
       - name: Build APK
         run: |
           mkdir -p ~/.gradle/init.d
-          printf '%s\n' 'allprojects { tasks.configureEach { t -> if (t.name.contains("Sentry") && (t.name.startsWith("upload") || t.name.startsWith("sentryBundle"))) { t.enabled = false } } }' > ~/.gradle/init.d/nosentry.gradle
+          printf '%s\n' 'allprojects { tasks.configureEach { t -> if (t.name.toLowerCase().contains("sentry") && (t.name.toLowerCase().contains("upload") || t.name.toLowerCase().contains("bundle") || t.name.toLowerCase().contains("sources"))) { t.enabled = false } } }' > ~/.gradle/init.d/nosentry.gradle
           ./gradlew assembleRelease --stacktrace
 
       - name: Publish release
