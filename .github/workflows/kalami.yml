@@ -1,0 +1,83 @@
+name: build-kalami
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Checkout with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'build-tools;37.0.0 ndk;27.3.13750724 platforms;android-37.0 cmake;3.22.1'
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1
+        with:
+          max-size: 3G
+
+      - name: Signing and API keys
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          set -e
+          keytool -genkeypair -keystore keystore.jks -alias kalami -keyalg RSA -keysize 2048 -validity 10950 -storepass kalami123456 -keypass kalami123456 -dname "CN=Kalami, O=Kalami, C=EG"
+          {
+            echo "sdk.dir=${ANDROID_HOME}"
+            echo "ndk.dir=${ANDROID_HOME}/ndk/27.3.13750724"
+            echo "storeFile=${GITHUB_WORKSPACE}/keystore.jks"
+            echo "storePassword=kalami123456"
+            echo "keyAlias=kalami"
+            echo "keyPassword=kalami123456"
+            echo "apiId=${TG_API_ID}"
+            echo "apiHash=${TG_API_HASH}"
+            echo "mapsApiKey=AIzaSyDUMMYKEYDUMMYKEYDUMMYKEYDUMMYKEY0"
+            echo "helperBotId=0"
+          } >> local.properties
+          echo "apiId present: $([ -n "$TG_API_ID" ] && echo yes || echo no)"
+
+      - name: Rebrand to Kalami
+        run: python3 scripts/rebrand.py
+
+      - name: Build APK
+        run: ./gradlew --no-daemon assembleRelease --stacktrace
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          ls -R TMessagesProj_App/build/outputs/apk/release | head -40
+          APK=$(ls TMessagesProj_App/build/outputs/apk/release/*-universal.apk 2>/dev/null | head -1)
+          if [ -z "$APK" ]; then APK=$(ls TMessagesProj_App/build/outputs/apk/release/*.apk | head -1); fi
+          ls -lh "$APK"
+          gh release create "v1.0.0-build${GITHUB_RUN_NUMBER}" "$APK#kalami.apk" --title "Kalami 1.0.0 (build ${GITHUB_RUN_NUMBER})" --notes "Kalami: open-source (GPL) Telegram-based messenger with the Kalami settings hub. Built on Nekogram, itself based on the official Telegram Android client. Source: https://github.com/abdocccca/kalami-plus"
