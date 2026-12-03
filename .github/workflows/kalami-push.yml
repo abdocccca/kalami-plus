@@ -82,7 +82,10 @@ jobs:
           tail -6 gradle.properties
 
       - name: Build APK
-        run: ./gradlew assembleRelease --stacktrace -x uploadSentryProguardMappingsRelease
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' 'allprojects { tasks.configureEach { t -> if (t.name.contains("Sentry") && (t.name.startsWith("upload") || t.name.startsWith("sentryBundle"))) { t.enabled = false } } }' > ~/.gradle/init.d/nosentry.gradle
+          ./gradlew assembleRelease --stacktrace
 
       - name: Publish release
         env:
